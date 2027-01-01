@@ -179,7 +179,7 @@ The use of the `target` parameter should also work.
 ### `life360.create_circle_event`
 
 Creates a scheduled event in a Life360 Circle using a configured account that
-belongs to it and invites the other Circle members. Run the action from
+belongs to it. Run the action from
 **Developer Tools > Actions** or from an
 automation or script. Use the Circle name or ID. If multiple Circles have the
 same name, use the ID.
@@ -192,18 +192,46 @@ data:
   start: "2027-06-18 19:00:00"
   end: "2027-06-18 20:30:00"
   description: Meet at home
+  invite_mode: selected
+  invitees:
+    - "Alex Martin"
 ```
 
 The end time and description are optional. Times without an explicit offset use
-the Home Assistant time zone. To attach a location, enter **Location name** and
-select **Location on the map**. In YAML, add these fields under `data`:
+the Home Assistant time zone unless `advanced.timezone` is set.
+**Who to invite** offers everyone, selected members, and only me. For selected
+members, enter each person's full name as shown in Life360 or their member ID.
+If you leave both invitation fields empty, all other Circle members are invited.
+
+To attach a location, enter **Location name** and select **Location on the map**.
+The radius is optional and is measured in meters. In YAML, add these fields under
+`data`:
 
 ```yaml
   location_name: "Tour Eiffel"
   location:
     latitude: 48.8584
     longitude: 2.2945
+    radius: 150
 ```
+
+Optional fields under `data.advanced` use the Life360 request names:
+
+| Field | Value |
+|---|---|
+| `id` | UUID for the new event. By default Home Assistant generates one. |
+| `timezone` | IANA time zone, such as `Europe/Paris`. |
+| `classification` | `PRIVATE`, `PUBLIC`, or `CONFIDENTIAL`. |
+| `transp` | `OPAQUE` or `TRANSPARENT`. |
+| `activeWindowLead` | Duration as seconds or a mapping such as `{minutes: 30}`. |
+| `visibility` | Mapping with `scope` set to `CIRCLE`, `CREATOR_ONLY`, or `SELECTED_MEMBERS`. For selected members, include a `memberIds` list of their IDs or full names. |
+| `links` | List of URLs. |
+| `recurrence` | Mapping with optional `rrule` (for example `FREQ=WEEKLY;COUNT=4`), `rdate` (included date strings), and `exdate` (excluded date strings). |
+| `locationShared` | Explicit opt-in for Life360 location sharing. Defaults to false. |
+| `shareWindowStart` and `shareWindowEnd` | Optional date-time strings for location sharing. Require `locationShared: true`. |
+
+These advanced fields follow the Android request schema. Their acceptance by the
+live Life360 API can depend on the field and the account.
 
 The integration sends the event to
 `POST https://happenings.life360.com/v2/circles/{circleId}/events`. Life360

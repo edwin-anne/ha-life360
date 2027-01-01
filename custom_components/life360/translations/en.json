@@ -96,6 +96,21 @@
         }
     },
     "exceptions": {
+        "circle_event_invite_mode": {
+            "message": "Enter at least one invitee when inviting selected members. Leave the invitee list empty for the other options."
+        },
+        "circle_event_unknown_member": {
+            "message": "{member} does not match exactly one other member of the circle. Use the member ID if names are duplicated."
+        },
+        "circle_event_visibility_members": {
+            "message": "List at least one member for SELECTED_MEMBERS visibility."
+        },
+        "circle_event_share_disabled": {
+            "message": "Enable locationShared to specify a location sharing window."
+        },
+        "circle_event_share_time_range": {
+            "message": "The end of the location sharing window must be after its start."
+        },
         "circle_event_not_loaded": {
             "message": "Set up Life360 before creating a circle event."
         },
@@ -209,6 +224,13 @@
         }
     },
     "selector": {
+        "circle_event_invite_mode": {
+            "options": {
+                "everyone": "Everyone in the circle",
+                "selected": "Selected members",
+                "only_me": "Only me"
+            }
+        },
         "verbosity": {
             "options": {
                 "0": "Redacted request errors",
@@ -235,7 +257,19 @@
                 },
                 "location": {
                     "name": "Location on the map",
-                    "description": "Map point for the event. Set the location name as well."
+                    "description": "Map point and radius in meters. Set the location name as well."
+                },
+                "invite_mode": {
+                    "name": "Who to invite",
+                    "description": "Defaults to everyone, or selected members when invitees are entered."
+                },
+                "invitees": {
+                    "name": "Selected invitees",
+                    "description": "Use each member's exact full name or Life360 member ID."
+                },
+                "advanced": {
+                    "name": "Advanced Life360 fields",
+                    "description": "Optional request fields such as recurrence, links, event time zone and location sharing."
                 }
             }
         },

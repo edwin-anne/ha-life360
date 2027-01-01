@@ -30,3 +30,19 @@ create_circle_event:
     location:
       selector:
         location:
+          radius: true
+    invite_mode:
+      selector:
+        select:
+          translation_key: circle_event_invite_mode
+          options:
+            - everyone
+            - selected
+            - only_me
+    invitees:
+      selector:
+        text:
+          multiple: true
+    advanced:
+      selector:
+        object:

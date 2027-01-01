@@ -1,7 +1,8 @@
 """Create scheduled Life360 events from Home Assistant."""
 
+from datetime import datetime, tzinfo
 from typing import Any, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import voluptuous as vol
 
@@ -14,6 +15,34 @@ from .const import DOMAIN, SERVICE_CREATE_CIRCLE_EVENT
 from .coordinator import L360ConfigEntry
 
 _NON_EMPTY_TEXT = vol.All(cv.string, str.strip, vol.Length(min=1))
+_ADVANCED_SCHEMA = vol.Schema(
+    {
+        vol.Optional("id"): vol.All(_NON_EMPTY_TEXT, vol.Coerce(UUID)),
+        vol.Optional("timezone"): cv.time_zone,
+        vol.Optional("classification"): vol.In(("PUBLIC", "PRIVATE", "CONFIDENTIAL")),
+        vol.Optional("transp"): vol.In(("OPAQUE", "TRANSPARENT")),
+        vol.Optional("activeWindowLead"): cv.positive_time_period,
+        vol.Optional("visibility"): vol.Schema(
+            {
+                vol.Required("scope"): vol.In(
+                    ("CIRCLE", "CREATOR_ONLY", "SELECTED_MEMBERS")
+                ),
+                vol.Optional("memberIds"): [_NON_EMPTY_TEXT],
+            }
+        ),
+        vol.Optional("links"): [cv.url],
+        vol.Optional("recurrence"): vol.Schema(
+            {
+                vol.Optional("rrule"): _NON_EMPTY_TEXT,
+                vol.Optional("rdate"): [_NON_EMPTY_TEXT],
+                vol.Optional("exdate"): [_NON_EMPTY_TEXT],
+            }
+        ),
+        vol.Optional("locationShared"): cv.boolean,
+        vol.Optional("shareWindowStart"): cv.datetime,
+        vol.Optional("shareWindowEnd"): cv.datetime,
+    }
+)
 _CREATE_EVENT_SCHEMA = vol.Schema(
     {
         vol.Required("circle"): _NON_EMPTY_TEXT,
@@ -26,10 +55,26 @@ _CREATE_EVENT_SCHEMA = vol.Schema(
             {
                 vol.Required("latitude"): cv.latitude,
                 vol.Required("longitude"): cv.longitude,
+                vol.Optional("radius"): cv.positive_float,
             }
         ),
+        vol.Optional("invite_mode"): vol.In(("everyone", "only_me", "selected")),
+        vol.Optional("invitees"): [_NON_EMPTY_TEXT],
+        vol.Optional("advanced"): _ADVANCED_SCHEMA,
     }
 )
+
+
+def _as_utc(value: datetime, timezone: tzinfo) -> datetime:
+    """Interpret a datetime with no offset in the event time zone."""
+    return dt_util.as_utc(
+        value if value.tzinfo is not None else value.replace(tzinfo=timezone)
+    )
+
+
+def _format_utc(value: datetime) -> str:
+    """Serialize a UTC instant for Life360."""
+    return value.isoformat().replace("+00:00", "Z")
 
 
 @callback
@@ -45,29 +90,25 @@ def async_register_circle_event_action(hass: HomeAssistant) -> None:
             )
         entry = cast(L360ConfigEntry, entries[0])
 
-        timezone = hass.config.time_zone
+        advanced = dict(call.data.get("advanced", {}))
+        timezone = advanced.pop("timezone", hass.config.time_zone)
         tzinfo = dt_util.get_time_zone(timezone) or dt_util.DEFAULT_TIME_ZONE
-        start = call.data["start"]
-        if start.tzinfo is None:
-            start = start.replace(tzinfo=tzinfo)
-        start = dt_util.as_utc(start)
+        start = _as_utc(call.data["start"], tzinfo)
 
         event: dict[str, Any] = {
-            "id": str(uuid4()),
+            "id": str(advanced.pop("id", None) or uuid4()),
             "title": call.data["title"],
-            "startTime": start.isoformat().replace("+00:00", "Z"),
+            "startTime": _format_utc(start),
             "timezone": timezone,
         }
         if (end := call.data.get("end")) is not None:
-            if end.tzinfo is None:
-                end = end.replace(tzinfo=tzinfo)
-            end = dt_util.as_utc(end)
+            end = _as_utc(end, tzinfo)
             if end <= start:
                 raise ServiceValidationError(
                     translation_domain=DOMAIN,
                     translation_key="circle_event_invalid_time_range",
                 )
-            event["endTime"] = end.isoformat().replace("+00:00", "Z")
+            event["endTime"] = _format_utc(end)
         if "description" in call.data:
             event["description"] = call.data["description"]
 
@@ -81,8 +122,47 @@ def async_register_circle_event_action(hass: HomeAssistant) -> None:
         if location is not None:
             event["location"] = {**location, "label": location_name}
 
+        invitees = call.data.get("invitees")
+        invite_mode = call.data.get(
+            "invite_mode", "selected" if invitees else "everyone"
+        )
+        if (invite_mode == "selected") != bool(invitees):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="circle_event_invite_mode"
+            )
+        if invite_mode != "everyone":
+            event["invitees"] = invitees or []
+
+        if (lead := advanced.get("activeWindowLead")) is not None:
+            seconds = f"{lead.total_seconds():f}".rstrip("0").rstrip(".")
+            advanced["activeWindowLead"] = f"PT{seconds}S"
+        share_start = advanced.get("shareWindowStart")
+        share_end = advanced.get("shareWindowEnd")
+        if (share_start is not None or share_end is not None) and not advanced.get(
+            "locationShared"
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="circle_event_share_disabled",
+            )
+        if share_start is not None:
+            share_start = _as_utc(share_start, tzinfo)
+            advanced["shareWindowStart"] = _format_utc(share_start)
+        if share_end is not None:
+            share_end = _as_utc(share_end, tzinfo)
+            advanced["shareWindowEnd"] = _format_utc(share_end)
+        if (
+            share_start is not None
+            and share_end is not None
+            and share_end <= share_start
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="circle_event_share_time_range",
+            )
+
         await entry.runtime_data.coordinator.async_create_circle_event(
-            call.data["circle"], event
+            call.data["circle"], event | advanced
         )
 
     hass.services.async_register(

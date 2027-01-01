@@ -1,5 +1,20 @@
 {
     "exceptions": {
+        "circle_event_invite_mode": {
+            "message": "Saisissez au moins un invité pour les membres sélectionnés. Laissez cette liste vide pour les autres options."
+        },
+        "circle_event_unknown_member": {
+            "message": "{member} ne correspond pas à un seul autre membre du cercle. Utilisez son identifiant si plusieurs membres portent le même nom."
+        },
+        "circle_event_visibility_members": {
+            "message": "Indiquez au moins un membre pour la visibilité SELECTED_MEMBERS."
+        },
+        "circle_event_share_disabled": {
+            "message": "Activez locationShared pour définir une plage de partage de position."
+        },
+        "circle_event_share_time_range": {
+            "message": "La fin de la plage de partage de position doit être postérieure à son début."
+        },
         "circle_event_not_loaded": {
             "message": "Configurez Life360 avant de créer un événement de cercle."
         },
@@ -31,6 +46,15 @@
             "message": "Life360 a refusé la création de l’événement (HTTP {status})."
         }
     },
+    "selector": {
+        "circle_event_invite_mode": {
+            "options": {
+                "everyone": "Tout le cercle",
+                "selected": "Membres sélectionnés",
+                "only_me": "Moi uniquement"
+            }
+        }
+    },
     "services": {
         "create_circle_event": {
             "name": "Créer un événement de cercle",
@@ -47,7 +71,19 @@
                 },
                 "location": {
                     "name": "Emplacement sur la carte",
-                    "description": "Choisissez le point de rendez-vous et renseignez aussi le nom du lieu."
+                    "description": "Choisissez le point et le rayon en mètres. Renseignez aussi le nom du lieu."
+                },
+                "invite_mode": {
+                    "name": "Qui inviter",
+                    "description": "Tout le cercle par défaut, ou les membres indiqués si vous renseignez la liste des invités."
+                },
+                "invitees": {
+                    "name": "Invités sélectionnés",
+                    "description": "Saisissez le nom complet ou l’identifiant Life360 de chaque membre."
+                },
+                "advanced": {
+                    "name": "Champs avancés Life360",
+                    "description": "Champs facultatifs comme la récurrence, les liens, le fuseau horaire et le partage de position."
                 }
             }
         }

@@ -58,6 +58,33 @@ _R = TypeVar("_R")
 _Ts = TypeVarTuple("_Ts")
 
 
+def _resolve_circle_event_members(
+    requested: Iterable[str], members: list[dict[str, Any]], owner_id: str
+) -> list[str]:
+    """Resolve member IDs or unambiguous full names in the chosen Circle."""
+    by_id = {member["id"]: member for member in members if member["id"] != owner_id}
+    by_name: dict[str, list[str]] = {}
+    for member_id, member in by_id.items():
+        name = f"{member.get('firstName') or ''} {member.get('lastName') or ''}"
+        by_name.setdefault(name.strip().casefold(), []).append(member_id)
+
+    resolved: set[str] = set()
+    for value in requested:
+        if value in by_id:
+            resolved.add(value)
+            continue
+        ids = by_name.get(value.casefold(), [])
+        if len(ids) != 1:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="circle_event_unknown_member",
+                translation_placeholders={"member": value},
+            )
+        resolved.add(ids[0])
+
+    return sorted(resolved)
+
+
 @dataclass
 class AccountData:
     """Data for a Life360 account."""
@@ -212,9 +239,7 @@ class CirclesMembersDataUpdateCoordinator(DataUpdateCoordinator[CirclesMembersDa
         try:
             owner_id = (await account.api.get_me())["id"]
             members = await account.api.get_circle_members(cid)
-            invitees = sorted(
-                member["id"] for member in members if member["id"] != owner_id
-            )
+            member_ids = sorted(member["id"] for member in members)
         except RateLimited as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="circle_event_rate_limited"
@@ -224,13 +249,31 @@ class CirclesMembersDataUpdateCoordinator(DataUpdateCoordinator[CirclesMembersDa
                 translation_domain=DOMAIN, translation_key="circle_event_members_failed"
             ) from err
 
-        payload = event | {
+        payload = {
             "classification": "PRIVATE",
             "locationShared": False,
             "transp": "OPAQUE",
             "activeWindowLead": "PT1H",
-            "invitees": invitees,
-        }
+            "invitees": [member_id for member_id in member_ids if member_id != owner_id],
+        } | event
+        if "invitees" in event:
+            payload["invitees"] = _resolve_circle_event_members(
+                event["invitees"], members, owner_id
+            )
+        if (visibility := event.get("visibility")) is not None:
+            if visibility["scope"] == "SELECTED_MEMBERS" and not visibility.get(
+                "memberIds"
+            ):
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="circle_event_visibility_members",
+                )
+            if "memberIds" in visibility:
+                payload["visibility"] = visibility | {
+                    "memberIds": _resolve_circle_event_members(
+                        visibility["memberIds"], members, owner_id
+                    ),
+                }
         url = _CIRCLE_EVENTS_URL.format(circle_id=quote(cid, safe=""))
         try:
             # A timeout may leave an event on the server. Send the POST only once.

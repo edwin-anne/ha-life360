@@ -34,7 +34,11 @@ async def test_create_circle_event() -> None:
                 authorization="Bearer test-token",
                 get_me=AsyncMock(return_value={"id": "owner"}),
                 get_circle_members=AsyncMock(
-                    return_value=[{"id": "owner"}, {"id": "guest"}]
+                    return_value=[
+                        {"id": "owner"},
+                        {"id": "guest", "firstName": "Alex", "lastName": "Martin"},
+                        {"id": "other", "firstName": "Other"},
+                    ]
                 ),
             ),
             failed=asyncio.Event(),
@@ -76,7 +80,7 @@ async def test_create_circle_event() -> None:
         "locationShared": False,
         "transp": "OPAQUE",
         "activeWindowLead": "PT1H",
-        "invitees": ["guest"],
+        "invitees": ["guest", "other"],
         "description": "Meet at home",
     }
 
@@ -96,23 +100,91 @@ async def test_create_circle_event() -> None:
                 data
                 | {
                     "location_name": "Venue",
-                    "location": {"latitude": "48.8584", "longitude": "2.2945"},
+                    "location": {
+                        "latitude": "48.8584",
+                        "longitude": "2.2945",
+                        "radius": 120,
+                    },
+                    "invite_mode": "selected",
+                    "invitees": ["alex martin", "guest"],
+                    "advanced": {
+                        "id": "51568645-4dd1-445a-8930-2bf2da05bf90",
+                        "timezone": "UTC",
+                        "classification": "CONFIDENTIAL",
+                        "transp": "TRANSPARENT",
+                        "visibility": {
+                            "scope": "SELECTED_MEMBERS",
+                            "memberIds": ["Alex Martin"],
+                        },
+                        "links": ["https://example.com/meet"],
+                        "recurrence": {
+                            "rrule": "FREQ=WEEKLY;COUNT=4",
+                            "rdate": ["20270620T190000Z"],
+                            "exdate": ["20270625T190000Z"],
+                        },
+                        "activeWindowLead": {"minutes": 30},
+                        "locationShared": True,
+                        "shareWindowStart": "2027-06-18 17:00:00",
+                        "shareWindowEnd": "2027-06-18 18:00:00",
+                    },
+                    "end": "2027-06-18T19:30:00Z",
                 }
             )
         )
     )
-    assert post.call_args.kwargs["json"]["location"] == {
-        "label": "Venue",
-        "latitude": 48.8584,
-        "longitude": 2.2945,
+    request = post.call_args.kwargs["json"]
+    assert request == {
+        "id": "51568645-4dd1-445a-8930-2bf2da05bf90",
+        "title": "Family dinner",
+        "description": "Meet at home",
+        "timezone": "UTC",
+        "startTime": "2027-06-18T19:00:00Z",
+        "endTime": "2027-06-18T19:30:00Z",
+        "classification": "CONFIDENTIAL",
+        "transp": "TRANSPARENT",
+        "visibility": {"scope": "SELECTED_MEMBERS", "memberIds": ["guest"]},
+        "links": ["https://example.com/meet"],
+        "recurrence": {
+            "rrule": "FREQ=WEEKLY;COUNT=4",
+            "rdate": ["20270620T190000Z"],
+            "exdate": ["20270625T190000Z"],
+        },
+        "activeWindowLead": "PT1800S",
+        "locationShared": True,
+        "shareWindowStart": "2027-06-18T17:00:00Z",
+        "shareWindowEnd": "2027-06-18T18:00:00Z",
+        "invitees": ["guest"],
+        "location": {
+            "label": "Venue",
+            "latitude": 48.8584,
+            "longitude": 2.2945,
+            "radius": 120,
+        },
     }
     assert post.call_count == 2
+
+    await handle(SimpleNamespace(data=schema(data | {"invite_mode": "only_me"})))
+    assert post.call_args.kwargs["json"]["invitees"] == []
+
+    with pytest.raises(ServiceValidationError) as unknown:
+        await handle(SimpleNamespace(data=schema(data | {"invitees": ["unknown"]})))
+    assert unknown.value.translation_key == "circle_event_unknown_member"
+
+    with pytest.raises(ServiceValidationError) as sharing:
+        await handle(
+            SimpleNamespace(
+                data=schema(
+                    data | {"advanced": {"shareWindowStart": "2027-06-18 19:00:00"}}
+                )
+            )
+        )
+    assert sharing.value.translation_key == "circle_event_share_disabled"
 
     coordinator.data.circles[CircleID("second-circle")] = CircleData("Family", {aid})
     with pytest.raises(ServiceValidationError) as ambiguous:
         await handle(SimpleNamespace(data=schema(data)))
     assert ambiguous.value.translation_key == "circle_event_ambiguous_circle"
-    assert post.call_count == 2
+    assert post.call_count == 3
 
     post.reset_mock()
     post.side_effect = ClientConnectionError("offline")
