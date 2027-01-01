@@ -3,3 +3,24 @@ update_location:
     entity:
       integration: life360
       domain: device_tracker
+create_circle_event:
+  fields:
+    circle:
+      required: true
+      selector:
+        text:
+    title:
+      required: true
+      selector:
+        text:
+    start:
+      required: true
+      selector:
+        datetime:
+    end:
+      selector:
+        datetime:
+    description:
+      selector:
+        text:
+          multiline: true

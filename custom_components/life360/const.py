@@ -37,6 +37,7 @@ CONF_TOKEN_TYPE = "token_type"
 CONF_VERBOSITY = "verbosity"
 
 SERVICE_UPDATE_LOCATION = "update_location"
+SERVICE_CREATE_CIRCLE_EVENT = "create_circle_event"
 
 SIGNAL_ACCT_STATUS = "life360_acct_status"
 SIGNAL_MEMBERS_CHANGED = "life360_members_changed"

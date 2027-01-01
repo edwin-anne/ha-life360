@@ -19,6 +19,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
+from .circle_events import async_register_circle_event_action
 from .const import (
     DOMAIN,
     SERVICE_UPDATE_LOCATION,
@@ -59,6 +60,7 @@ async def async_setup(hass: HomeAssistant, _: ConfigType) -> bool:
     hass.services.async_register(
         DOMAIN, SERVICE_UPDATE_LOCATION, update_location, _UPDATE_LOCATION_SCHEMA
     )
+    async_register_circle_event_action(hass)
 
     return True
 

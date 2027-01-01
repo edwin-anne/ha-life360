@@ -1,0 +1,44 @@
+{
+    "exceptions": {
+        "circle_event_not_loaded": {
+            "message": "Configurez Life360 avant de créer un événement de cercle."
+        },
+        "circle_event_invalid_time_range": {
+            "message": "La fin de l’événement doit être postérieure à son début."
+        },
+        "circle_event_unknown_circle": {
+            "message": "Aucun cercle Life360 configuré ne correspond à {circle}."
+        },
+        "circle_event_ambiguous_circle": {
+            "message": "Plusieurs cercles Life360 s’appellent {circle}. Utilisez l’identifiant du cercle."
+        },
+        "circle_event_no_account": {
+            "message": "Aucun compte Life360 connecté n’est disponible pour ce cercle."
+        },
+        "circle_event_members_failed": {
+            "message": "Impossible de charger le compte Life360 ou les membres du cercle à inviter."
+        },
+        "circle_event_connection_error": {
+            "message": "Life360 n’a pas confirmé la création. Vérifiez le cercle dans Life360 avant de réessayer."
+        },
+        "circle_event_rate_limited": {
+            "message": "Life360 limite la création d’événements. Réessayez plus tard."
+        },
+        "circle_event_failed": {
+            "message": "Life360 a refusé la création de l’événement (HTTP {status})."
+        }
+    },
+    "services": {
+        "create_circle_event": {
+            "name": "Créer un événement de cercle",
+            "description": "Planifie un événement et invite les autres membres du cercle Life360.",
+            "fields": {
+                "circle": {"name": "Cercle", "description": "Nom ou identifiant du cercle Life360."},
+                "title": {"name": "Titre"},
+                "start": {"name": "Début"},
+                "end": {"name": "Fin"},
+                "description": {"name": "Description"}
+            }
+        }
+    }
+}

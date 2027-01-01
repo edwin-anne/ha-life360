@@ -95,6 +95,35 @@
             }
         }
     },
+    "exceptions": {
+        "circle_event_not_loaded": {
+            "message": "Set up Life360 before creating a circle event."
+        },
+        "circle_event_invalid_time_range": {
+            "message": "The event end must be after its start."
+        },
+        "circle_event_unknown_circle": {
+            "message": "No configured Life360 circle matches {circle}."
+        },
+        "circle_event_ambiguous_circle": {
+            "message": "Several Life360 circles are named {circle}. Use the circle ID."
+        },
+        "circle_event_no_account": {
+            "message": "No signed-in Life360 account is available for this circle."
+        },
+        "circle_event_members_failed": {
+            "message": "Could not load the Life360 account or the circle members to invite."
+        },
+        "circle_event_connection_error": {
+            "message": "Life360 did not confirm event creation. Check the circle in Life360 before trying again."
+        },
+        "circle_event_rate_limited": {
+            "message": "Life360 is limiting event creation. Try again later."
+        },
+        "circle_event_failed": {
+            "message": "Life360 rejected event creation (HTTP {status})."
+        }
+    },
     "issues": {
         "login_error": {
             "title": "Life360 Account Login Error",
@@ -188,6 +217,17 @@
         }
     },
     "services": {
+        "create_circle_event": {
+            "name": "Create circle event",
+            "description": "Create a scheduled event and invite the other members of the Life360 circle.",
+            "fields": {
+                "circle": {"name": "Circle", "description": "Life360 circle name or ID."},
+                "title": {"name": "Title"},
+                "start": {"name": "Start"},
+                "end": {"name": "End"},
+                "description": {"name": "Description"}
+            }
+        },
         "update_location": {
             "name": "Update location",
             "description": "Request Member location update."

@@ -175,3 +175,26 @@ Can be used to request a location update for one or more Members.
 Once this service is called, the Member's location will typically be updated every five seconds for about one minute.
 The service takes one parameters, `entity_id`, which can be a single entity ID, a list of entity ID's, or the word "all" (which means all Life360 trackers.)
 The use of the `target` parameter should also work.
+
+### `life360.create_circle_event`
+
+Creates a scheduled event in a Life360 Circle using a configured account that
+belongs to it and invites the other Circle members. Run the action from
+**Developer Tools > Actions** or from an
+automation or script. Use the Circle name or ID. If multiple Circles have the
+same name, use the ID.
+
+```yaml
+action: life360.create_circle_event
+data:
+  circle: Family
+  title: Dinner together
+  start: "2027-06-18 19:00:00"
+  end: "2027-06-18 20:30:00"
+  description: Meet at home
+```
+
+The end time and description are optional. Times without an explicit offset use
+the Home Assistant time zone. The integration sends the event to
+`POST https://happenings.life360.com/v2/circles/{circleId}/events`. Life360
+controls whether the configured account can create the event.

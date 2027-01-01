@@ -7,16 +7,20 @@ from copy import deepcopy
 from dataclasses import dataclass
 from enum import Enum, auto
 from functools import partial
+from http import HTTPStatus
 import logging
 from math import ceil
 from typing import Any, TypeVar, TypeVarTuple, cast, override
+from urllib.parse import quote
 
-from aiohttp import ClientSession
+from aiohttp import ClientError, ClientSession
 from life360 import Life360Error, LoginError, NotFound, NotModified, RateLimited
+from life360.const import USER_AGENT
 from propcache.api import cached_property
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -47,6 +51,8 @@ from .helpers import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+_CIRCLE_EVENTS_URL = "https://happenings.life360.com/v2/circles/{circle_id}/events"
 
 _R = TypeVar("_R")
 _Ts = TypeVarTuple("_Ts")
@@ -166,6 +172,95 @@ class CirclesMembersDataUpdateCoordinator(DataUpdateCoordinator[CirclesMembersDa
                     return
 
         _LOGGER.error("Could not update location of %s", name)
+
+    async def async_create_circle_event(
+        self, circle: str, event: dict[str, Any]
+    ) -> None:
+        """Create a scheduled event with an authenticated account in the circle."""
+        cid = CircleID(circle)
+        if cid not in self.data.circles:
+            matches = [
+                cid
+                for cid, data in self.data.circles.items()
+                if data.name.casefold() == circle.casefold()
+            ]
+            if len(matches) != 1:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key=(
+                        "circle_event_ambiguous_circle"
+                        if matches
+                        else "circle_event_unknown_circle"
+                    ),
+                    translation_placeholders={"circle": circle},
+                )
+            (cid,) = matches
+
+        for aid in sorted(self.data.circles[cid].aids):
+            account = self._acct_data.get(aid)
+            if (
+                account is not None
+                and not account.failed.is_set()
+                and (authorization := account.api.authorization)
+            ):
+                break
+        else:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="circle_event_no_account"
+            )
+
+        try:
+            owner_id = (await account.api.get_me())["id"]
+            members = await account.api.get_circle_members(cid)
+            invitees = sorted(
+                member["id"] for member in members if member["id"] != owner_id
+            )
+        except RateLimited as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="circle_event_rate_limited"
+            ) from err
+        except (Life360Error, KeyError) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="circle_event_members_failed"
+            ) from err
+
+        payload = event | {
+            "classification": "PRIVATE",
+            "locationShared": False,
+            "transp": "OPAQUE",
+            "activeWindowLead": "PT1H",
+            "invitees": invitees,
+        }
+        url = _CIRCLE_EVENTS_URL.format(circle_id=quote(cid, safe=""))
+        try:
+            # A timeout may leave an event on the server. Send the POST only once.
+            async with account.session.post(
+                url,
+                json=payload,
+                headers={
+                    "Accept": "application/json",
+                    "Authorization": authorization,
+                    "User-Agent": USER_AGENT,
+                },
+                allow_redirects=False,
+                raise_for_status=False,
+            ) as response:
+                status = response.status
+        except (ClientError, TimeoutError) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="circle_event_connection_error",
+            ) from err
+        if status == HTTPStatus.TOO_MANY_REQUESTS:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="circle_event_rate_limited"
+            )
+        if not HTTPStatus.OK <= status < HTTPStatus.MULTIPLE_CHOICES:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="circle_event_failed",
+                translation_placeholders={"status": str(status)},
+            )
 
     async def get_raw_member_data(
         self, mid: MemberID
