@@ -102,6 +102,9 @@
         "circle_event_invalid_time_range": {
             "message": "The event end must be after its start."
         },
+        "circle_event_location_incomplete": {
+            "message": "To add a location, enter its name and select a point on the map."
+        },
         "circle_event_unknown_circle": {
             "message": "No configured Life360 circle matches {circle}."
         },
@@ -225,7 +228,15 @@
                 "title": {"name": "Title"},
                 "start": {"name": "Start"},
                 "end": {"name": "End"},
-                "description": {"name": "Description"}
+                "description": {"name": "Description"},
+                "location_name": {
+                    "name": "Location name",
+                    "description": "Name or address displayed in Life360."
+                },
+                "location": {
+                    "name": "Location on the map",
+                    "description": "Map point for the event. Set the location name as well."
+                }
             }
         },
         "update_location": {

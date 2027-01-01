@@ -1,6 +1,6 @@
 """Create scheduled Life360 events from Home Assistant."""
 
-from typing import cast
+from typing import Any, cast
 from uuid import uuid4
 
 import voluptuous as vol
@@ -21,6 +21,13 @@ _CREATE_EVENT_SCHEMA = vol.Schema(
         vol.Required("start"): cv.datetime,
         vol.Optional("end"): cv.datetime,
         vol.Optional("description"): cv.string,
+        vol.Optional("location_name"): _NON_EMPTY_TEXT,
+        vol.Optional("location"): vol.Schema(
+            {
+                vol.Required("latitude"): cv.latitude,
+                vol.Required("longitude"): cv.longitude,
+            }
+        ),
     }
 )
 
@@ -45,7 +52,7 @@ def async_register_circle_event_action(hass: HomeAssistant) -> None:
             start = start.replace(tzinfo=tzinfo)
         start = dt_util.as_utc(start)
 
-        event = {
+        event: dict[str, Any] = {
             "id": str(uuid4()),
             "title": call.data["title"],
             "startTime": start.isoformat().replace("+00:00", "Z"),
@@ -63,6 +70,16 @@ def async_register_circle_event_action(hass: HomeAssistant) -> None:
             event["endTime"] = end.isoformat().replace("+00:00", "Z")
         if "description" in call.data:
             event["description"] = call.data["description"]
+
+        location = call.data.get("location")
+        location_name = call.data.get("location_name")
+        if (location is None) != (location_name is None):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="circle_event_location_incomplete",
+            )
+        if location is not None:
+            event["location"] = {**location, "label": location_name}
 
         await entry.runtime_data.coordinator.async_create_circle_event(
             call.data["circle"], event

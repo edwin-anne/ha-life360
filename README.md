@@ -195,6 +195,16 @@ data:
 ```
 
 The end time and description are optional. Times without an explicit offset use
-the Home Assistant time zone. The integration sends the event to
+the Home Assistant time zone. To attach a location, enter **Location name** and
+select **Location on the map**. In YAML, add these fields under `data`:
+
+```yaml
+  location_name: "Tour Eiffel"
+  location:
+    latitude: 48.8584
+    longitude: 2.2945
+```
+
+The integration sends the event to
 `POST https://happenings.life360.com/v2/circles/{circleId}/events`. Life360
 controls whether the configured account can create the event.

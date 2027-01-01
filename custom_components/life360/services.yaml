@@ -24,3 +24,9 @@ create_circle_event:
       selector:
         text:
           multiline: true
+    location_name:
+      selector:
+        text:
+    location:
+      selector:
+        location:

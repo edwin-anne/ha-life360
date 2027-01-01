@@ -85,11 +85,34 @@ async def test_create_circle_event() -> None:
     assert invalid.value.translation_key == "circle_event_invalid_time_range"
     post.assert_called_once()
 
+    with pytest.raises(ServiceValidationError) as incomplete:
+        await handle(SimpleNamespace(data=schema(data | {"location_name": "Venue"})))
+    assert incomplete.value.translation_key == "circle_event_location_incomplete"
+    post.assert_called_once()
+
+    await handle(
+        SimpleNamespace(
+            data=schema(
+                data
+                | {
+                    "location_name": "Venue",
+                    "location": {"latitude": "48.8584", "longitude": "2.2945"},
+                }
+            )
+        )
+    )
+    assert post.call_args.kwargs["json"]["location"] == {
+        "label": "Venue",
+        "latitude": 48.8584,
+        "longitude": 2.2945,
+    }
+    assert post.call_count == 2
+
     coordinator.data.circles[CircleID("second-circle")] = CircleData("Family", {aid})
     with pytest.raises(ServiceValidationError) as ambiguous:
         await handle(SimpleNamespace(data=schema(data)))
     assert ambiguous.value.translation_key == "circle_event_ambiguous_circle"
-    post.assert_called_once()
+    assert post.call_count == 2
 
     post.reset_mock()
     post.side_effect = ClientConnectionError("offline")

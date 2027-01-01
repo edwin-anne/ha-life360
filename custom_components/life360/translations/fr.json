@@ -6,6 +6,9 @@
         "circle_event_invalid_time_range": {
             "message": "La fin de l’événement doit être postérieure à son début."
         },
+        "circle_event_location_incomplete": {
+            "message": "Pour ajouter un lieu, saisissez son nom et choisissez un point sur la carte."
+        },
         "circle_event_unknown_circle": {
             "message": "Aucun cercle Life360 configuré ne correspond à {circle}."
         },
@@ -37,7 +40,15 @@
                 "title": {"name": "Titre"},
                 "start": {"name": "Début"},
                 "end": {"name": "Fin"},
-                "description": {"name": "Description"}
+                "description": {"name": "Description"},
+                "location_name": {
+                    "name": "Nom du lieu",
+                    "description": "Nom ou adresse à afficher dans Life360."
+                },
+                "location": {
+                    "name": "Emplacement sur la carte",
+                    "description": "Choisissez le point de rendez-vous et renseignez aussi le nom du lieu."
+                }
             }
         }
     }
